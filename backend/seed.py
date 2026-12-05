@@ -19,6 +19,8 @@ def seed_data() -> None:
         conn.execute("INSERT INTO denier_test(denier_no, brush_no, denier, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['DENI-04', 'BRUS-04', 14.0, '未检', 'seed-deniers', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO drop_end(drop_no, brush_no, breaks_n, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['DROP-05', 'BRUS-05', 15.0, '未清', 'seed-drops', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO splice_desk(splice_no, brush_no, joints, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['SPLI-06', 'BRUS-06', 16.0, '待捻', 'seed-splices', 'seeder', now_iso(), now_iso()])
-        conn.execute("INSERT INTO small_reel(reel_no, brush_no, hank_m, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['REEL-07', 'BRUS-07', 17.0, '待成', 'seed-reels', 'seeder', now_iso(), now_iso()])
+        conn.execute("INSERT INTO small_reel(reel_no, brush_no, splice_no, hank_m, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ['REEL-07', 'BRUS-07', 'SPLI-06', 17.0, '待成', 'seed-reels', 'seeder', now_iso(), now_iso()])
+        # 成绞同事务双写的预挂键（qc_tag 预挂轨）
+        conn.execute("INSERT INTO qc_tag(tag_no, reel_no, tag_code, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['PRE-REEL-07', 'REEL-07', 'PREHANG', '预挂', 'seed-reel-prehang', 'seeder', now_iso(), now_iso()])
         conn.execute("INSERT INTO qc_tag(tag_no, reel_no, tag_code, status, note, actor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ['TAG_-08', 'REEL-08', 'TAG_-08', '草稿', 'seed-tags', 'seeder', now_iso(), now_iso()])
         conn.commit()

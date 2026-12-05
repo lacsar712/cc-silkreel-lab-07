@@ -1,10 +1,32 @@
 # -*- coding: utf-8 -*-
-"""缫丝茧检台 · 公检标签（轧染/色牢度/渥堆/F0/扣留匣/切向 禁同骨）。"""
+"""缫丝茧检台 · 公检标签（轧染/色牢度/渥堆/F0/扣留匣/切向 禁同骨）。
+
+门闩：挂签只认真实预挂集合（qc_tag.status='预挂'）。绞行在而预挂键空一律拒签，
+禁止把无预挂绞行刷成可挂签绿。判定独立于 reels_svc、reel_gate。
+"""
 from __future__ import annotations
 
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import prehang
+
+
+def prehang_collection(limit: int = 500) -> list[dict[str, Any]]:
+    """标签页读模型：成绞同事务落的预挂键集合（影子未升正不在内）。"""
+    return prehang.prehang_rows(limit)
+
+
+def taggable_verdict(reel_no: str) -> dict[str, Any]:
+    """可挂签红绿判定：只认预挂集合，且要求正式绞行存在、同源齐套。"""
+    reasons: list[str] = []
+    hung = prehang.prehang_reel_set()
+    if reel_no not in hung:
+        reasons.append("预挂键缺失：qc_tag 无该 reel_no 预挂，禁止挂签")
+    hank_nos = {r["reel_no"] for r in prehang.formal_hank_rows()}
+    if reel_no not in hank_nos:
+        reasons.append("正式绞行不存在：禁止给未成绞批次挂签")
+    return {"reel_no": reel_no, "taggable": not reasons, "reject_reasons": reasons}
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -33,6 +55,11 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
 
+    # 门闩：正式挂签必须先有同事务预挂键；预挂键本身由成绞写口落，不走这里
+    verdict = taggable_verdict(str(data["reel_no"]))
+    if not verdict["taggable"]:
+        raise ValueError("挂签被拒：" + "；".join(verdict["reject_reasons"]))
+
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
@@ -46,7 +73,7 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         )
         conn.commit()
         item_id = int(cur.lastrowid)
-    audit("qc_tag", item_id, "create", "公检标签写入", actor)
+    audit("qc_tag", item_id, "create", "公检标签挂签（已核预挂集合）", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
@@ -88,7 +115,12 @@ def summarize() -> dict[str, Any]:
     for r in rows:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
-    return {"title": "公检标签", "total": len(rows), "by_status": by}
+    return {
+        "title": "公检标签",
+        "total": len(rows),
+        "by_status": by,
+        "prehang_pending": len(prehang_collection()),
+    }
 
 
 def page_bundle() -> dict[str, Any]:
@@ -97,7 +129,7 @@ def page_bundle() -> dict[str, Any]:
         "title": "公检标签",
         "table": "qc_tag",
         "summary": summarize(),
-        "note": "公检标签写口只服务本工序；下游可读须走 reel_gate 联读。",
+        "note": "挂签只认预挂集合；无预挂键一律拒签，下游可读须走 reel_gate 联读。",
         "key_field": "tag_no",
     }
 

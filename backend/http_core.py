@@ -146,6 +146,51 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
                 return json_bytes({"error": "未登录"}, 401) + (None, None, None)
             svc = import_module(f"services.{modname}")
             return json_bytes(svc.summarize()) + (None, None, None)
+        if path == base + "/reconcile" and method == "GET":
+            try:
+                require_login(req)
+            except PermissionError:
+                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            svc = import_module(f"services.{modname}")
+            if not hasattr(svc, "reconcile"):
+                return json_bytes({"error": "no reconcile"}, 404) + (None, None, None)
+            return json_bytes(svc.reconcile()) + (None, None, None)
+        if path == base + "/prehang" and method == "GET":
+            try:
+                require_login(req)
+            except PermissionError:
+                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            svc = import_module(f"services.{modname}")
+            if not hasattr(svc, "prehang_collection"):
+                return json_bytes({"error": "no prehang"}, 404) + (None, None, None)
+            return json_bytes({"items": svc.prehang_collection()}) + (None, None, None)
+        if path == base + "/shadow" and method == "GET":
+            try:
+                require_login(req)
+            except PermissionError:
+                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            svc = import_module(f"services.{modname}")
+            if not hasattr(svc, "list_shadow"):
+                return json_bytes({"error": "no shadow"}, 404) + (None, None, None)
+            return json_bytes({"items": svc.list_shadow()}) + (None, None, None)
+        if path.startswith(base + "/shadow/") and path.endswith("/promote") and method == "POST":
+            try:
+                u = require_write(req)
+            except PermissionError as e:
+                return json_bytes({"error": str(e)}, 403) + (None, None, None)
+            parts = path.strip("/").split("/")
+            try:
+                shadow_id = int(parts[3])
+            except Exception:
+                return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+            svc = import_module(f"services.{modname}")
+            if not hasattr(svc, "promote_shadow"):
+                return json_bytes({"error": "no promote"}, 404) + (None, None, None)
+            try:
+                item = svc.promote_shadow(shadow_id, u["username"])
+            except ValueError as e:
+                return json_bytes({"error": str(e)}, 400) + (None, None, None)
+            return json_bytes({"item": item}) + (None, None, None)
         if path == base and method == "POST":
             try:
                 u = require_write(req)
@@ -153,7 +198,11 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
                 return json_bytes({"error": str(e)}, 403) + (None, None, None)
             svc = import_module(f"services.{modname}")
             try:
-                item = svc.create_item(body or {}, u["username"])
+                lane = str((body or {}).pop("lane", "formal") or "formal")
+                if hasattr(svc, "LANE_SHADOW") and "lane" in svc.create_item.__code__.co_varnames:
+                    item = svc.create_item(body or {}, u["username"], lane=lane)
+                else:
+                    item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)

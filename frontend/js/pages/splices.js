@@ -2,9 +2,32 @@
 (function () {
   const api = "/api/splices";
   const title = "捻接台";
+
+  function renderSplices(el, rows) {
+    if (!el) return;
+    if (!rows || !rows.length) { el.innerHTML = "<p class=\"muted\">暂无数据</p>"; return; }
+    const keys = ["id", "splice_no", "brush_no", "joints", "status", "hanked", "hank_block_reasons", "note"];
+    const head = "<table><thead><tr>" + keys.map(k => `<th>${k}</th>`).join("") + "</tr></thead><tbody>";
+    const body = rows.map(r => "<tr>" + keys.map(k => {
+      if (k === "hanked") {
+        return r[k]
+          ? '<td><span class="chip ok">已绞徽</span></td>'
+          : '<td><span class="chip warn">未齐套</span></td>';
+      }
+      if (k === "hank_block_reasons") {
+        const reasons = r[k] || [];
+        return reasons.length
+          ? `<td>${reasons.map(x => `<span class="chip warn">${x}</span>`).join(" ")}</td>`
+          : '<td><span class="chip ok">无阻断</span></td>';
+      }
+      return `<td>${r[k] ?? ""}</td>`;
+    }).join("") + "</tr>").join("") + "</tbody></table>";
+    el.innerHTML = head + body;
+  }
+
   async function refresh() {
     const rows = await SR.get(api);
-    SR.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
+    renderSplices(document.getElementById("data-table"), rows.items || []);
     const sum = await SR.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
   }

@@ -20,6 +20,8 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .chip{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px}
 .chip.ok{border-color:var(--accent);color:var(--accent)}
 .chip.warn{border-color:#d08a5a;color:#d08a5a}
+.chip.bad{border-color:#d06a6a;color:#e08a8a;background:#5a2a2a55}
+.reconcile-bad{border:1px solid #d06a6a;border-radius:8px;padding:10px;color:#e08a8a;background:#5a2a2a33}
 .login-shell{min-height:100vh;display:grid!important;grid-template-columns:1fr!important;place-items:center}
 .login-card{width:min(420px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .login-card h1{margin:0 0 8px;font-size:1.55rem}

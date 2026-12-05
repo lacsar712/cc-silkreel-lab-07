@@ -5,18 +5,56 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import prehang
+
+
+def _hank_index() -> dict[str, dict[str, Any]]:
+    """splice_no -> 正式绞行（带预挂齐套判定）；缺预挂的绞行不构成已绞。"""
+    hung = prehang.prehang_reel_set()
+    idx: dict[str, dict[str, Any]] = {}
+    for row in prehang.formal_hank_rows():
+        if row["reel_no"] in hung:
+            idx[row["splice_no"]] = row
+    return idx
+
+
+def _enrich(row: dict[str, Any], hung: set[str] | None = None,
+            hank_by_splice: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    if hung is None:
+        hung = prehang.prehang_reel_set()
+    if hank_by_splice is None:
+        hank_by_splice = _hank_index()
+    row = dict(row)
+    hank = hank_by_splice.get(row.get("splice_no", ""))
+    row["hanked"] = hank is not None
+    reasons: list[str] = []
+    if hank is None:
+        # 区分“未绞”与“绞了但缺预挂”
+        with connect() as conn:
+            orphan = conn.execute(
+                "SELECT reel_no FROM small_reel WHERE splice_no=? ORDER BY id LIMIT 1",
+                (row.get("splice_no", ""),),
+            ).fetchone()
+        if orphan and orphan["reel_no"] not in hung:
+            reasons.append("已有绞行但预挂键缺失，已绞徽不予点亮")
+        else:
+            reasons.append("尚无齐套正式成绞（绞行+预挂）")
+    row["hank_block_reasons"] = reasons
+    return row
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM splice_desk ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    hung = prehang.prehang_reel_set()
+    hank_by_splice = _hank_index()
+    return [_enrich(dict(r), hung, hank_by_splice) for r in rows]
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         r = conn.execute("SELECT * FROM splice_desk WHERE id=?", (item_id,)).fetchone()
-    return dict(r) if r else None
+    return _enrich(dict(r)) if r else None
 
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:

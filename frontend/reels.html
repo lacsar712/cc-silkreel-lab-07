@@ -17,6 +17,10 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
+      <div class="card-head"><h2>成绞预挂复核附页</h2><button type="button" id="btn-reconcile">复核对账</button></div>
+      <pre id="reconcile-box" class="mono">未复核</pre>
+    </section>
+    <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
@@ -25,11 +29,23 @@
       <form id="action-form" class="grid-form" data-write-only>
         <label>reel_no<input name="reel_no" type="text" required /></label>
         <label>brush_no<input name="brush_no" type="text" required /></label>
+        <label>splice_no（捻接批）<input name="splice_no" type="text" required /></label>
         <label>hank_m<input name="hank_m" type="number" required /></label>
-        <label>status<input name="status" type="text" required /></label>
+        <label>status<input name="status" type="text" value="正式" required /></label>
+        <label>账册轨道
+          <select name="lane">
+            <option value="formal">正式轨（同事务双写绞行+预挂）</option>
+            <option value="shadow">旁路影子轨（正式零改，待升正）</option>
+          </select>
+        </label>
         <label>note<input name="note" type="text" /></label>
-        <button type="submit" data-write-only>提交写入</button>
+        <button type="submit" data-write-only>提交成绞</button>
       </form>
+      <p class="muted">门闩：缺预挂则整笔回滚，正式计数零增；同捻接批双人抢绞只一路。</p>
+    </section>
+    <section class="card">
+      <h2>旁路影子账册（待升正）</h2>
+      <div id="shadow-table"><p class="muted">加载中…</p></div>
     </section>
     <section class="card">
       <h2>工序汇总</h2>
